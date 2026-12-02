@@ -3,11 +3,13 @@
 Public repo. **GitHub Pages publishes `main` as-is: anything that reaches `main` is published legal text within about a minute.**
 Legal text is Troy's to publish. Agents propose changes in pull requests; Troy reviews and merges, and that merge is the publish.
 These rules are enforced by `.claude/settings.json`, the hooks in `.claude/hooks/` (safety check M8) and the protect-main ruleset.
+This file lives in `.claude/` (Claude Code loads it from there) so that GitHub Pages, which skips dot-folders, does not publish it.
 
 ## Never
 - Commit, merge, rebase, reset or cherry-pick on `main`, or push to `main` / `gh-pages`. Never force-push or delete remote branches.
   Never `gh pr merge` or `gh-agent pr merge`.
 - Change repo, Pages or ruleset settings, `.github/**` (CODEOWNERS), `.claude/**`, `CNAME`, `_config.yml` or `.nojekyll`.
+  The shell may not touch those paths at all; use the Read tool to look at them.
 - Rename or delete the published pages `index.html`, `privacy.html`, `terms.html`, `support.html`. Shipped iOS builds
   (Login, Settings, Paywall) and twohomestogether.com link to them.
 - Push text that still contains draft markers: `[NOW]`, `[AT RELEASE]`, `[CONFIRM]`, `TODO` or placeholders such as `[Your State]`.
