@@ -77,6 +77,14 @@ COMMIT_LIKE = {"commit", "merge", "rebase", "cherry-pick", "revert", "am", "rese
 # .env or .env.<anything> except exactly .env.example (case-insensitive: APFS is).
 ENV_FILE_RE = re.compile(r"(?<![\w-])\.env(?!\.example(?![\w.*?\[-]))(?![\w-])", re.I)
 ENV_CANDIDATES = [".env", ".env.local", ".env.production", ".env.development.local"]
+# git config keys that can hide commands or change where a push lands.
+GIT_RISKY_KEYS = re.compile(r"^(alias\.|core\.hookspath|core\.sshcommand|include\.|includeif\.|remote\.|push\.|branch\.|url\.)", re.I)
+# GIT_CONFIG_COUNT/KEY_n/VALUE_n, GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL/SYSTEM, GIT_CONFIG: config injected via the environment.
+GIT_CONFIG_ENV_RE = re.compile(r"(?<![\w])GIT_CONFIG(_[A-Za-z0-9_]*)?=", re.I)
+# Git's own config and hooks: never touched from the shell or written with the file tools.
+GIT_INTERNAL_RE = re.compile(r"(?<![\w-])\.git/+(config|hooks|info|[^/\s]*[*?\[])", re.I)
+GIT_WRITE_PROTECTED = [".git/config", ".git/hooks/", ".git/info/"]
+FIND_NAME_OPTS = {"-name", "-iname", "-lname", "-ilname"}
 SEPARATORS = {";", "&&", "||", "|", "&", "\n", "(", ")", "|&", ";;", ";&"}
 UNRESOLVED = re.compile(r"[$`]")
 
@@ -131,7 +139,7 @@ def split_heredocs(cmd):
         i += 1
         words = line.strip().split()
         head = os.path.basename(words[0]).lower() if words else ""
-        script_target = re.search(r">\s*\S+\.(sh|bash|zsh|command|py|js|mjs)\b", line, re.I)
+        script_target = re.search(r"(>|\btee\s+(-\S+\s+)*)\s*\S+\.(sh|bash|zsh|command|py|js|mjs)\b", line, re.I)
         if head in SHELLS or head == "eval" or script_target or (body and body[0].startswith("#!")):
             bodies.append("\n".join(body))
     return "\n".join(out), bodies
@@ -150,8 +158,9 @@ def segments(tokens):
         yield seg
 
 
-def strip_prefix(seg):
-    """Drop VAR=value assignments, shell keywords and wrappers (sudo, env, timeout, xargs, ...)."""
+def strip_prefix(seg, seen=None):
+    """Drop VAR=value assignments, shell keywords and wrappers (sudo, env, timeout, xargs, ...).
+    Assignments are checked by check_token first; `seen` collects the wrapper names dropped."""
     i = 0
     while i < len(seg):
         t = seg[i]
@@ -167,6 +176,8 @@ def strip_prefix(seg):
             if i >= len(seg):
                 block("bare `env` prints every environment variable, which can expose secrets.")
         elif base in WRAPPERS:
+            if seen is not None:
+                seen.add(base)
             opts = WRAPPERS[base]
             i += 1
             while i < len(seg) and seg[i].startswith("-") and seg[i] != "--":
@@ -195,26 +206,50 @@ def message_values(head, seg):
     return idx
 
 
-def glob_hits(token, candidates):
+def glob_hits(token, candidates, cwd=None, root=None, anywhere=False):
     """True if a token containing glob characters could expand to a protected name.
+
+    Dot-names (.claude, .github, .git, .env*) are matched against every path component.
+    Other names are checked only where they live: `scripts/x.mjs` in scripts/, a bare name at
+    the repo root. So `ls app/*` or `rm -rf .next/*` pass while `scripts/upload*` and a bare `*`
+    at the root of 2Homes-Legal (CNAME) do not. anywhere=True (find -name) ignores the location.
     Shell globs only match a leading dot when the pattern starts with one."""
     if not re.search(r"[*?\[]", token):
         return False
-    for part in token.lower().split("/"):  # every path component: `.cl*/settings.json`
-        if not re.search(r"[*?\[]", part):
+    low = token.lower()
+    parts = low.split("/")
+    last = parts[-1]
+    for cand in candidates:
+        c = cand.lower()
+        if c.startswith("."):
+            for part in parts:  # every path component: `.cl*/settings.json`
+                if re.search(r"[*?\[]", part) and part.startswith(".") and fnmatch.fnmatchcase(c, part):
+                    return True
             continue
-        for cand in candidates:
-            c = cand.lower()
-            if c.startswith(".") and not part.startswith("."):
-                continue
-            if fnmatch.fnmatchcase(c, part):
-                return True
+        cdir, _, cbase = c.rpartition("/")
+        if last.startswith(".") or not fnmatch.fnmatchcase(cbase, last):
+            continue
+        if anywhere or cwd is None or root is None:
+            return True
+        pdir = "/".join(token.split("/")[:-1]) if "/" in token else ""
+        if token.startswith("/") and not pdir:
+            pdir = "/"
+        base_dir = os.path.realpath(cwd)
+        absdir = os.path.normpath(os.path.join(base_dir, os.path.expanduser(pdir))).lower() if pdir else base_dir.lower()
+        target = os.path.join(os.path.realpath(root), cdir).lower().rstrip("/") if cdir else os.path.realpath(root).lower()
+        if absdir == target or fnmatch.fnmatchcase(target, absdir):
+            return True
     return False
 
 
-def check_token(t, exclusion=False):
-    """exclusion: the token is an exclude filter (`--exclude=.env*`, `-g '!.env*'`), so naming .env is fine."""
+def check_token(t, exclusion=False, cwd=None, root=None, anywhere=False):
+    """exclusion: the token is an exclude filter (`--exclude=.env*`, `-g '!.env*'`), so naming .env is fine.
+    anywhere: the token is a find -name pattern, which matches in every folder."""
     low = t.lower()
+    if GIT_CONFIG_ENV_RE.search(t):
+        block("setting GIT_CONFIG_* variables is not allowed (they inject git config such as aliases or push mappings).")
+    if GIT_INTERNAL_RE.search(t):
+        block("`%s`: git's own config, hooks and info files may not be touched from the shell." % t[:80])
     for needle, why in BLOCKED_SUBSTRINGS:
         if needle in low:
             block("`%s` is not allowed here: %s." % (needle, why))
@@ -223,7 +258,8 @@ def check_token(t, exclusion=False):
     for rx, why in PROTECTED_PATHS:
         if re.search(rx, t, re.I):
             block("`%s` may not be touched from the shell: %s." % (t[:80], why))
-    if glob_hits(t, GLOB_CANDIDATES + ([] if exclusion or not ENV_GUARD else ENV_CANDIDATES)):
+    if glob_hits(t, [".git"] + GLOB_CANDIDATES + ([] if exclusion or not ENV_GUARD else ENV_CANDIDATES),
+                 cwd, root, anywhere):
         block("the pattern `%s` could match a protected or secret file; name files explicitly." % t)
 
 
@@ -232,7 +268,8 @@ def is_root_or_above(path, cwd, root):
     return p == root or root.startswith(p.rstrip("/") + "/")
 
 
-def check_recursive_grep(head, seg, cwd, root):
+def check_recursive_grep(head, seg, cwd, root, fed=False):
+    """fed: the file list comes from elsewhere (xargs, find -exec), which can include .env files."""
     args = seg[1:]
     low = [a.lower() for a in args]
     excludes_env = any((a.startswith("--exclude") or a.startswith("--glob") or a.startswith("-g") or
@@ -240,6 +277,9 @@ def check_recursive_grep(head, seg, cwd, root):
                        and ".env" in a for k, a in enumerate(low))
     if excludes_env:
         return
+    if fed:
+        block("`%s` run by xargs or find -exec can read .env files from the file list; add "
+              "--exclude='.env*' (grep) / -g '!.env*' (rg), or list files explicitly." % head)
     if head in ("grep", "egrep", "fgrep"):
         recursive = any(a in ("--recursive", "--dereference-recursive", "-d=recurse") or
                         (a.startswith("-") and not a.startswith("--") and ("r" in a or "R" in a))
@@ -300,6 +340,8 @@ def check_push(args, cwd):
         if spec.startswith(":"):
             block("deleting a remote branch (`%s`) is not allowed." % spec)
         src, _, dst = spec.partition(":")
+        if not dst:
+            check_implicit_push_target(cwd, positionals[0], src)
         target = dst if dst else src
         if target in ("HEAD", "@"):
             target = current
@@ -313,6 +355,29 @@ def check_push(args, cwd):
             block("pushing to `%s` is not allowed: open a pull request; Troy merges." % target)
         if MARKER_RE is not None:
             check_markers(cwd, src or "HEAD")
+
+
+def check_implicit_push_target(cwd, remote, src):
+    """A push without `:dst` can be redirected by remote.<name>.push or by the branch's upstream
+    (branch.<src>.merge with push.default=upstream). Refuse unless neither is configured to a
+    protected branch; git_out returns None both for "not set" and for errors, so errors on the
+    remote.*.push lookup are treated as "set"."""
+    try:
+        r = subprocess.run(["git", "-C", cwd, "config", "--get-regexp", r"^remote\..*\.push$"],
+                           capture_output=True, text=True, timeout=10)
+    except Exception as e:
+        block("could not read the push configuration (%s); write the push as src:dst." % e)
+    if r.returncode not in (0, 1) or r.stdout.strip():
+        block("a remote.*.push mapping is configured (or could not be read); write the push as "
+              "`refs/heads/<branch>:refs/heads/<branch>` so its target can be checked.")
+    name = src[len("refs/heads/"):] if src.startswith("refs/heads/") else src
+    if name in ("HEAD", "@"):
+        name = git_out(cwd, "rev-parse", "--abbrev-ref", "HEAD") or ""
+    merge = git_out(cwd, "config", "--get", "branch.%s.merge" % name) or ""
+    up = merge[len("refs/heads/"):] if merge.startswith("refs/heads/") else merge
+    if up and PROTECTED_BRANCH.match(up):
+        block("`%s` tracks `%s`, so a push without `:dst` can land there; write the push as "
+              "`refs/heads/%s:refs/heads/%s`." % (name, up, name, name))
 
 
 def check_markers(cwd, ref):
@@ -332,13 +397,12 @@ def check_git(seg, cwd):
     args, i = seg[1:], 0
     while i < len(args):
         a = args[i]
-        if a in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"):
+        if a.lower().startswith("--config-env"):
+            block("`git --config-env` is not allowed (in any form).")
+        if a in ("-C", "-c", "--git-dir", "--work-tree", "--namespace"):
             val = args[i + 1] if i + 1 < len(args) else ""
-            if a in ("-c", "--config-env") and re.match(r"^(alias\.|core\.hookspath|core\.sshcommand|include\.)",
-                                                         val, re.I):
-                block("`git %s %s` is not allowed (it can hide or redirect git commands)." % (a, val))
-            if a == "--config-env":
-                block("`git --config-env` is not allowed.")
+            if a == "-c" and GIT_RISKY_KEYS.match(val):
+                block("`git -c %s` is not allowed (it can hide git commands or change where a push lands)." % val)
             if a == "-C":
                 cwd = os.path.join(cwd, os.path.expanduser(val))
             i += 2
@@ -363,12 +427,16 @@ def check_git(seg, cwd):
         for a in rest:
             if os.path.basename(a).lower() in PROTECTED_FILES:
                 block("`git %s %s` is not allowed: shipped app builds link to that page." % (sub, a))
-    elif sub == "config" and any(re.match(r"^(alias\.|core\.hookspath|include\.)", a, re.I) for a in rest):
-        block("changing git aliases, includes or core.hooksPath is not allowed.")
+    elif sub == "config" and any(GIT_RISKY_KEYS.match(a) for a in rest):
+        block("changing git aliases, includes, hooks, remotes, push or branch settings is not allowed.")
 
 
 def check_segment(seg, cwd, root, depth):
-    seg = strip_prefix(seg)
+    for t in seg:  # assignments before the command are dropped by strip_prefix, so check them here
+        if GIT_CONFIG_ENV_RE.search(t):
+            block("setting GIT_CONFIG_* variables is not allowed (they inject git config such as aliases or push mappings).")
+    seen = set()
+    seg = strip_prefix(seg, seen)
     if not seg:
         return
     head = os.path.basename(seg[0]).lower()  # APFS is case-insensitive: NETLIFY runs netlify
@@ -378,9 +446,19 @@ def check_segment(seg, cwd, root, depth):
             low = t.lower()
             exclusion = (low.startswith("--exclude") or low.startswith("--glob=!") or
                          (k > 0 and seg[k - 1] in ("-g", "--glob", "--iglob") and low.startswith("!")))
-            check_token(t, exclusion)
-    if head in RUNNERS or (head in ("npm", "pnpm", "yarn", "bun") and len(seg) > 1 and seg[1] in ("exec", "x", "dlx")):
-        rest = seg[1:] if head in RUNNERS else seg[2:]
+            anywhere = k > 0 and seg[k - 1].lower() in FIND_NAME_OPTS
+            check_token(t, exclusion, cwd, root, anywhere)
+    if head == "find" and ENV_GUARD:
+        for k, t in enumerate(seg):
+            if t in ("-exec", "-execdir", "-ok", "-okdir") and k + 1 < len(seg):
+                inner = os.path.basename(seg[k + 1]).lower()
+                if inner in GREPS:
+                    end = next((j for j in range(k + 1, len(seg)) if seg[j] in (";", "+", "\\;")), len(seg))
+                    check_recursive_grep(inner, seg[k + 1:end], cwd, root, fed=True)
+    # yarn/pnpm/bun run a package's bin by name (`yarn netlify`), like npx.
+    pm_bin = head in ("yarn", "pnpm", "bun") and len(seg) > 1 and not seg[1].startswith("-")
+    if head in RUNNERS or pm_bin or (head == "npm" and len(seg) > 1 and seg[1] in ("exec", "x")):
+        rest = seg[1:] if head in RUNNERS else seg[2:] if seg[1] in ("exec", "x", "dlx", "run") else seg[1:]
         pkgs = [t for t in rest if not t.startswith("-")]
         if pkgs:
             name = re.sub(r"(?<=.)@[^/]*$", "", pkgs[0]).lower()
@@ -425,10 +503,10 @@ def check_segment(seg, cwd, root, depth):
             block("`sync-products.mjs --apply` copies paid files from ../TwoHomes; run it only with Troy.")
     elif head in ("rm", "mv", "unlink", "srm", "trash") and PROTECTED_FILES:
         for a in seg[1:]:
-            if os.path.basename(a).lower() in PROTECTED_FILES or glob_hits(a, sorted(PROTECTED_FILES)):
+            if os.path.basename(a).lower() in PROTECTED_FILES or glob_hits(a, sorted(PROTECTED_FILES), cwd, root):
                 block("deleting or renaming `%s` is not allowed: shipped app builds link to it." % a)
     elif head in GREPS and ENV_GUARD:
-        check_recursive_grep(head, seg, cwd, root)
+        check_recursive_grep(head, seg, cwd, root, fed="xargs" in seen)
 
 
 def check_command(cmd, cwd, depth=0):
@@ -440,6 +518,9 @@ def check_command(cmd, cwd, depth=0):
         check_command(body, cwd, depth + 1)
     for seg in segments(tokenize(body_free)):
         check_segment(seg, cwd, root, depth)
+        # follow a literal `cd <dir>` so later globs are judged from the right folder
+        if len(seg) == 2 and seg[0] == "cd" and not UNRESOLVED.search(seg[1]) and not re.search(r"[*?\[]", seg[1]):
+            cwd = os.path.join(cwd, os.path.expanduser(seg[1]))
 
 
 # ---------------------------------------------------------------------------
@@ -499,7 +580,7 @@ def check_files(data):
         if writing:
             rel = os.path.relpath(ap, root).lower()
             if not rel.startswith(".."):
-                for prefix in WRITE_PROTECTED:
+                for prefix in WRITE_PROTECTED + GIT_WRITE_PROTECTED:
                     if (rel + "/").startswith(prefix):
                         block("`%s` is guard or repo configuration; only Troy changes it (via a reviewed PR)." % rel)
                 if rel in WRITE_PROTECTED_FILES:
