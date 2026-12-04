@@ -49,7 +49,7 @@
 </head>
 <body>
     <h1>Privacy Policy for Two Homes Together</h1>
-    <p class="last-updated"><strong>Last Updated:</strong> December 3, 2026</p>
+    <p class="last-updated"><strong>Last Updated:</strong> {{RELEASE_DATE}}</p>
 
     <h2>Who We Are</h2>
     <p>The Two Homes Together app (the "App") is operated by Frontier Consulting Group LLC, a South Dakota limited liability company trading as Two Homes Together ("we," "us"). We are responsible for the personal information described in this policy. This policy covers the iOS app. Our website, twohomestogether.com, has its own privacy policy.</p>
@@ -106,6 +106,7 @@
         <li>reminders assigned to your co-parent, and the activity feed.</li>
     </ul>
     <p>Private notes and your own incident logs are not shared.</p>
+    <p>When a link ends (for example because one parent deletes their account), the history you shared stays visible to the other parent (messages and the other parent's notes become read-only). A future co-parent of either parent does not see that earlier history.</p>
 
     <h2>Other Sharing</h2>
     <ul>
@@ -117,6 +118,8 @@
 
     <h2>How We Protect Information</h2>
     <p>Data is encrypted in transit and stored encrypted at rest by Google Cloud. Sign-in is handled by Firebase Authentication.</p>
+    <p>Access is limited to the parents connected to each record. Children's documents and receipt photos can be opened only by signed-in parents named on the record, and shareable download links are disabled. Files you have downloaded or shared from your own device cannot be recalled.</p>
+    <p>When you upload a photo or PDF, the App removes hidden details such as location, camera model, dates, document author and comment author names, and stores the file under a random name. Uploaded PDFs record your iOS version and the upload time. Photos placed inside a PDF keep their own hidden details, so remove them before adding such photos to a PDF if that matters to you.</p>
 
     <h2>Where Information Is Stored</h2>
     <p>In the United States, on Google Cloud.</p>
@@ -124,7 +127,9 @@
     <h2>How Long We Keep Information</h2>
     <ul>
         <li>While your account is active, we keep your information.</li>
-        <li><strong>When you delete your account in the App:</strong> we delete your sign-in, your profile, and your private notes, reminders and activity. If you have no linked co-parent, we also delete your schedules, expenses, payments and receipt photos. Messages, records shared with a co-parent (who keeps them), notifications, incident reports and some technical logs are kept. If you can't delete your account in the App (for example, on an older version of the App when you signed in with Apple), email support@twohomestogether.com and we will delete it for you.</li>
+        <li><strong>When you delete your account:</strong> deletion happens immediately (an interrupted deletion finishes automatically). We delete your private information: your profile and sign-in, private notes, your reminders, your activity, incident logs, notification data, invite codes and link requests, usage events, and your free access period record. If you can't delete your account in the App (for example, on an older version of the App when you signed in with Apple), email support@twohomestogether.com and we will delete it for you.</li>
+        <li><strong>What your co-parent keeps:</strong> records you shared with a co-parent who still has an account stay available to them: custody schedules, payment schedules, payments, expenses (and receipt photos they use), calendar events, swap requests, notes you shared, your message history (read-only), and records for children they also parent. Some of these still show your name and the messages you wrote. They stay for as long as your co-parent's account exists. Records that nobody else can see are deleted.</li>
+        <li><strong>Short-term and security records:</strong> a deletion record containing only your account ID, kept for 30 days; and security audit entries (account IDs and event types, no names or emails) kept for 12 months.</li>
         <li>We keep a one-way, non-reversible fingerprint (hash) of your email address and the date for up to 24 months, only to prevent repeated free access periods.</li>
     </ul>
 
@@ -138,7 +143,7 @@
     </ul>
 
     <h2>Children's Privacy</h2>
-    <p>The App is for parents and is not intended for children under 13. We do not knowingly collect personal information from children. Information about children is entered by their parents. If you believe a child has given us personal information, contact us and we will delete it.</p>
+    <p>The App is for parents and is not intended for children under 13. We do not knowingly collect personal information from children. Information about children is entered by their parents and is visible only to parents linked to that child. If you believe a child has given us personal information, contact us and we will delete it.</p>
 
     <h2>Changes to This Policy</h2>
     <p>We will post any changes here and update the date above. For significant changes we will also tell you in the App.</p>
