@@ -143,7 +143,7 @@
     </ul>
 
     <!-- DRAFT (2026-12-26, updated for PO decisions D-0106): Two Homes Together Kids section. Needs attorney review before merge.
-         Resolve every [TO CONFIRM] note first. Facts come from 2Homes PRs #55-#63 (not merged); items marked
+         Resolve every [TO CONFIRM] note first. Facts come from 2Homes PRs #55-#65 (not merged); items marked
          "being built" are not in the code yet. -->
     <h2 id="kids-app">Two Homes Together Kids</h2>
     <p>Two Homes Together Kids (the "Kids App") is a companion app for a child's own iPhone or iPad. A parent who uses the App connects the child's device. The Kids App shows which home each day is and the calendar events the child's parents chose to show, and it includes a private journal, feelings check-ins and a family chat with the child's parents. The Kids App is free to download, sells nothing, shows no advertising, and contains no analytics or advertising tools.</p>
@@ -151,7 +151,7 @@
 
     <h3>How a Child's Device Is Connected</h3>
     <ul>
-        <li>Before a parent creates the first connect code for a child, the App shows the parent a notice about the Kids App and asks them to agree. We record which parent agreed, to which version of the notice, and when. If the notice changes, the parent is asked again before their next code. [TO CONFIRM with an attorney: whether this notice and agreement meet the consent requirements that apply, and whether the other parent should also be asked.]</li>
+        <li>Before a parent creates the first connect code for a child, the App shows the parent a notice about the Kids App. It explains what the Kids App shows, what the child can add, what we store, who can see it, and how parents can disconnect a device or delete the child's Kids App information. The parent confirms that they are the child's parent or legal guardian and agrees. We record the child, the parent, the version of the notice and the time. If the notice changes, the parent is asked again before their next code. [TO CONFIRM with an attorney: whether this notice and agreement meet the consent requirements that apply, and whether the other parent should also be asked.]</li>
         <li>The parent chooses a name for their home (for example, "Mom's home"); that name is what the child sees. Each code works once and expires after 24 hours. Creating a new code cancels the previous one.</li>
         <li>On the child's device, the code is scanned with the camera or typed in.</li>
         <li>The child's other parent who is linked in the App is notified when a device is connected, and can see and disconnect it.</li>
@@ -164,6 +164,7 @@
         <li><strong>Device name:</strong> a name typed when connecting (optional, up to 40 characters), or "iPhone" or "iPad" if left empty. The child's parents see it.</li>
         <li><strong>Connect codes:</strong> we store only a one-way fingerprint (hash) of each code, with whether it was used, cancelled or expired.</li>
         <li><strong>Network address:</strong> when a code is used, the device's network (IP) address is turned into a one-way fingerprint (hash), used only to limit repeated attempts. [TO CONFIRM: whether Google Cloud request logs record the address itself, and for how long.]</li>
+        <li><strong>Last used:</strong> while a device is connected, the Kids App records when it was last opened, at most once an hour. Parents see this as "Last used" for each device, and the App suggests disconnecting a device that hasn't been used for 30 days. Nothing is disconnected automatically.</li>
         <li><strong>Camera:</strong> used only to scan the connect code. Camera images are not stored or sent anywhere.</li>
         <li><strong>Shared check-ins and journal entries:</strong> only when the child chooses to share one. A shared check-in holds the feeling picked from a fixed list and an optional note (up to 280 characters); a shared journal entry holds its text (up to 4,000 characters). Each records when it was shared and which device shared it.</li>
         <li><strong>Family chat messages:</strong> the text of each message the child sends, who sent it and when. The family chat is text only.</li>
@@ -173,7 +174,7 @@
     <h3>Information Kept Only on the Child's Device</h3>
     <ul>
         <li>Journal entries and check-ins the child does not share are stored only on the device, in a protected file the home-screen widget cannot read. They are never sent to us.</li>
-        <li>The child can delete them in the Kids App's settings. [TO CONFIRM: they currently stay on the device after it is disconnected, and may be included in the device's own iCloud backup if that is turned on.]</li>
+        <li>The child can delete them in the Kids App's settings. Otherwise they stay on the device, including after the device is disconnected or the child's Kids App information is deleted, until the Kids App is deleted from the device. [TO CONFIRM: whether they may be included in the device's own iCloud backup, if that is turned on.]</li>
     </ul>
 
     <h3>Information Sent to the Child's Device</h3>
@@ -194,7 +195,7 @@
         <li><strong>The child's device</strong> can read only that child's calendar copy, first name and home names, its own connection, and the family chat messages sent since it joined, and only while it is connected.</li>
         <li><strong>Shared check-ins and journal entries</strong> go to both of the child's approved parents together; the Kids App cannot share with only one parent, and sharing is unavailable unless the child has two approved parents. A parent who is removed from the child loses access. Parents are notified that something was shared; the notification does not include its content. A shared item cannot be edited or taken back.</li>
         <li><strong>The family chat</strong> includes the child's approved parents and any brothers and sisters with the same approved parents who have a connected device. Everyone in it sees its messages. Parents are notified of new messages; the notification does not include the text. There are no private one-to-one chats.</li>
-        <li><strong>The child's approved parents</strong> see, in the App, each connected device (its name, when it was connected and which parent connected it) and a history of connections, disconnections and agreements to the notice. A parent added to the child later sees this once a parent who is already approved approves them.</li>
+        <li><strong>The child's approved parents</strong> see, in the App, each connected device (its name, when it was connected, which parent connected it and when it was last used) and a history of connections, disconnections and agreements to the notice. A parent added to the child later sees this once a parent who is already approved approves them.</li>
         <li><strong>Parents' accounts</strong> also store, for the Kids App, each parent's home name and the notifications described above. These notifications go to parents only, through Apple's push service; nothing is pushed to the child's device.</li>
         <li><strong>Our support team</strong> sees reported family chat messages, as described above.</li>
         <li><strong>Service providers:</strong> Google Firebase (Google Cloud) processes this information on our behalf, as described under Other Sharing. [TO CONFIRM: the service used to email reports to support.] We do not share Kids App information with anyone else, and we do not sell it or use it for advertising.</li>
@@ -204,11 +205,15 @@
     <h3>How Long We Keep It and How to Delete It</h3>
     <ul>
         <li><strong>Disconnecting a device:</strong> either approved parent can disconnect a device in the App, and the child can disconnect it in the Kids App. When a device is disconnected, its device account is deleted, it stops receiving the calendar and the family chat, and the Kids App deletes its saved calendar and widget file from the device. Messages it sent stay in the family chat.</li>
-        <li><strong>Network address fingerprints</strong> used to limit repeated attempts are deleted 30 days after they were last used.</li>
-        <li><strong>Connect codes</strong> (used, cancelled or unused) are deleted 30 days after they expire.</li>
-        <li><strong>The connection history</strong> (devices connected and disconnected, and by which parent) is kept while a device is connected, and deleted one year after its most recent entry once no device is connected.</li>
-        <li>[TO CONFIRM: the three periods above are the defaults the PO chose; the daily clean-up that applies them is built but not yet running.]</li>
+        <li><strong>Automatic deletion:</strong> once a day, we delete:
+            <ul>
+                <li>network address fingerprints used to limit repeated attempts, 30 days after they were last used;</li>
+                <li>connect codes (used, cancelled or unused), 30 days after they expire;</li>
+                <li>the connection history (devices connected and disconnected, and by which parent), one year after the last device is disconnected. It is kept while any device is connected.</li>
+            </ul>
+        </li>
         <li><strong>Shared check-ins and journal entries, family chat messages, reports and records of agreement to the notice</strong> are kept until the child's Kids App information, the child's profile or the relevant account is deleted. Messages cannot be deleted one by one. [TO CONFIRM: whether these need fixed periods.]</li>
+        <li><strong>Deleting your child's Kids App information:</strong> either approved parent can do this in the App, and our support team can do it at the request of a parent whose identity we have verified. It disconnects every device and deletes its sign-in, and deletes the codes, the connection history, the calendar copy, shared check-ins and journal entries, the messages the child sent in the family chat, the records of agreement to the notice and the Kids App profile. Messages the parents sent stay in the family chat. The child's other parent is notified. It cannot be undone. The child's profile in the App is not affected, and setting up the Kids App again starts with the notice. Journal entries and check-ins that were never shared are not on our servers; they stay on the device until the Kids App is deleted from it.</li>
         <li><strong>Deleting the child's profile</strong> in the App deletes all Kids App information for that child, including device accounts, connection records, codes, the calendar copy, shared items, the messages its devices sent and records of agreement.</li>
         <li><strong>When a parent deletes their account,</strong> their home name and their records of agreement are deleted and they are removed from the child's Kids App information. The family chat is kept while another parent in it still has an account. If no approved parent remains, every device connected for that child is disconnected.</li>
         <li><strong>Deleting the Kids App from the device</strong> does not disconnect it. Disconnect the device in the App as well.</li>
@@ -219,7 +224,7 @@
         <li><strong>Review:</strong> see each connected device and the connection history in the App, the home names and events your child sees, what your child has shared with you, and the family chat.</li>
         <li><strong>Change:</strong> rename your home, or turn "Show to [child]" off for any event.</li>
         <li><strong>Stop:</strong> disconnect a device at any time, cancel an unused code, or don't create a code.</li>
-        <li><strong>Delete:</strong> delete your child's Kids App information or the child's profile in the App, or email support@twohomestogether.com and ask us to delete your child's Kids App information. [TO CONFIRM: the option to delete only the Kids App information is being built; confirm what it deletes, including the family chat.]</li>
+        <li><strong>Delete:</strong> delete your child's Kids App information or the child's profile in the App, or email support@twohomestogether.com and ask us to delete your child's Kids App information. We will verify that you are the child's parent first.</li>
     </ul>
     <p>Questions about the Kids App: support@twohomestogether.com.</p>
 
