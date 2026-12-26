@@ -52,7 +52,7 @@
     <p class="last-updated"><strong>Last Updated:</strong> {{RELEASE_DATE}}</p>
 
     <h2>Who We Are</h2>
-    <p>The Two Homes Together app (the "App") is operated by Frontier Consulting Group LLC, a South Dakota limited liability company trading as Two Homes Together ("we," "us"). We are responsible for the personal information described in this policy. This policy covers the iOS app. Our website, twohomestogether.com, has its own privacy policy.</p>
+    <p>The Two Homes Together app (the "App") is operated by Frontier Consulting Group LLC, a South Dakota limited liability company trading as Two Homes Together ("we," "us"). We are responsible for the personal information described in this policy. This policy covers the iOS app and the companion app for children, Two Homes Together Kids (described in its own section below). Our website, twohomestogether.com, has its own privacy policy.</p>
     <p>Contact: support@twohomestogether.com</p>
 
     <h2>What the App Is For</h2>
@@ -142,8 +142,71 @@
         <li>Depending on where you live (for example California, or the European Economic Area), you may have additional rights to know, access, correct, delete or port your data, or to object to processing. Email us to use them; we will not treat you differently for doing so.</li>
     </ul>
 
+    <!-- DRAFT (2026-12-26): Two Homes Together Kids section. Needs attorney review before merge.
+         Replace every {{KIDS_...}} placeholder and resolve every [TO CONFIRM] note first. -->
+    <h2 id="kids-app">Two Homes Together Kids</h2>
+    <p>Two Homes Together Kids (the "Kids App") is a free companion app for a child's own iPhone or iPad. A parent who uses the App connects the child's device. The Kids App then shows which home each day is and the calendar events the child's parents chose to show. The Kids App sells nothing, shows no advertising, and contains no analytics or advertising tools.</p>
+
+    <h3>How a Child's Device Is Connected</h3>
+    <ul>
+        <li>A parent of the child creates a connect code in the App. Before creating one, the parent chooses a name for their home (for example, "Mom's home"); that name is what the child sees. Each code works once and expires after 24 hours. Creating a new code cancels the previous one.</li>
+        <li>On the child's device, the code is scanned with the camera or typed in.</li>
+        <li>The child's other parent who is linked in the App is notified when a device is connected, and can see and disconnect it.</li>
+        <li>A child can have up to two connected devices.</li>
+    </ul>
+
+    <h3>Information the Kids App Collects</h3>
+    <ul>
+        <li><strong>Device account:</strong> when a code is used, we create an account for that device. It has no email address, password or name. It is identified by a random ID and linked to the child's profile.</li>
+        <li><strong>Device name:</strong> a name typed when connecting (optional, up to 40 characters), or "iPhone" or "iPad" if left empty. The child's parents see it.</li>
+        <li><strong>Connect codes:</strong> we store only a one-way fingerprint (hash) of each code, with whether it was used, cancelled or expired.</li>
+        <li><strong>Network address:</strong> when a code is used, the device's network (IP) address is turned into a one-way fingerprint (hash), used only to limit repeated attempts. [TO CONFIRM: whether Google Cloud request logs record the address itself, and for how long.]</li>
+        <li><strong>Camera:</strong> used only to scan the connect code. Camera images are not stored or sent anywhere.</li>
+    </ul>
+
+    <h3>Information Sent to the Child's Device</h3>
+    <ul>
+        <li>The child's first name (the first word of the name a parent entered) and the home names each parent chose.</li>
+        <li>Whose home each day is, worked out from the custody schedule and changes to it.</li>
+        <li>The title, date and time of events a parent marked "Show to [child]". Events are not shown unless a parent turns this on. Event descriptions, swap reasons, holiday names and notes are never sent to the Kids App.</li>
+        <li>Internal account IDs of the child's parents, used only to match each day to the right home. They are not shown to the child.</li>
+    </ul>
+    <p>This information is kept on the device so the calendar and its home-screen widget work without a connection. The widget uses a small file on the device (the child's first name, the next 14 days of homes and up to 8 upcoming events) and makes no network requests.</p>
+
+    <h3>What the Kids App Does Not Collect</h3>
+    <p>The Kids App does not ask the child for an email address, phone number, password, birth date or photo. It does not collect location, contacts, messages, or a push-notification token, and it contains no third-party analytics, crash-reporting or advertising tools. [TO CONFIRM: technical information the Firebase SDKs send with each request, such as device type and operating-system version.]</p>
+
+    <h3>Who Can See It</h3>
+    <ul>
+        <li><strong>The child's device</strong> can read only that child's calendar copy, first name and home names, and its own connection, and only while it is connected.</li>
+        <li><strong>The child's approved parents</strong> see, in the App, each connected device (its name, when it was connected and which parent connected it) and a history of connections and disconnections. A parent added to the child later sees this once a parent who is already approved approves them.</li>
+        <li><strong>Parents' accounts</strong> also store, for the Kids App, each parent's home name and the notifications about connections and disconnections. These notifications go to parents only, through Apple's push service; nothing is pushed to the child's device.</li>
+        <li><strong>Service providers:</strong> Google Firebase (Google Cloud) processes this information on our behalf, as described under Other Sharing. We do not share Kids App information with anyone else, and we do not sell it or use it for advertising.</li>
+        <li>[TO CONFIRM: which Two Homes Together staff can access Kids App information, and when (for example, to answer a support request).]</li>
+    </ul>
+
+    <h3>How Long We Keep It and How to Delete It</h3>
+    <ul>
+        <li><strong>Disconnecting a device:</strong> either approved parent can disconnect a device in the App, and the child can disconnect it in the Kids App. When a device is disconnected, its device account is deleted, it stops receiving the calendar, and the Kids App deletes its saved calendar and widget file from the device.</li>
+        <li><strong>After a disconnection:</strong> a record of the connection (the device name, the dates, and which parent connected or disconnected it) and the connection history are kept {{KIDS_RECORD_KEEP}}. [TO CONFIRM: the App keeps these until the child's profile is deleted; no fixed period is set today.]</li>
+        <li><strong>Deleting the child's profile</strong> in the App deletes all Kids App information for that child, including device accounts, connection records, codes and the calendar copy.</li>
+        <li><strong>When a parent deletes their account,</strong> their home name is deleted and they are removed from the child's Kids App information. If no approved parent remains, every device connected for that child is disconnected.</li>
+        <li><strong>Deleting the Kids App from the device</strong> does not disconnect it. Disconnect the device in the App as well.</li>
+        <li><strong>Network address fingerprints</strong> used to limit repeated attempts are kept {{KIDS_HASH_KEEP}}. [TO CONFIRM: they are not deleted automatically today.]</li>
+    </ul>
+
+    <h3>Parents' Choices</h3>
+    <ul>
+        <li><strong>Review:</strong> see each connected device and the connection history in the App, and the home names and events your child sees.</li>
+        <li><strong>Change:</strong> rename your home, or turn "Show to [child]" off for any event.</li>
+        <li><strong>Stop:</strong> disconnect a device at any time, cancel an unused code, or don't create a code.</li>
+        <li><strong>Delete:</strong> delete the child's profile in the App, or email support@twohomestogether.com and ask us to delete your child's Kids App information. [TO CONFIRM: how support deletes Kids App information without deleting the child's profile.]</li>
+    </ul>
+    <p>Questions about the Kids App: support@twohomestogether.com.</p>
+
     <h2>Children's Privacy</h2>
     <p>The App is for parents and is not intended for children under 13. We do not knowingly collect personal information from children. Information about children is entered by their parents and is visible only to parents linked to that child. If you believe a child has given us personal information, contact us and we will delete it.</p>
+    <p>Two Homes Together Kids is used by children. A parent connects it from the App, and the section Two Homes Together Kids above describes what it collects and how parents review, change and delete it. [TO CONFIRM with an attorney: how this paragraph and the Kids App section should read together.]</p>
 
     <h2>Changes to This Policy</h2>
     <p>We will post any changes here and update the date above. For significant changes we will also tell you in the App.</p>
